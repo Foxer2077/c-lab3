@@ -1,9 +1,6 @@
 /*
  * main.c - лабораторная работа №3, вариант 2
- * Стек + сортировка прямым включением.
- *
- * Здесь только ввод/вывод. Вся логика (стек, сортировки, чтение
- * и запись рядов) лежит в других файлах (stack.c, sort.c, io_utils.c).
+ * Стек (непрозрачный тип) + сортировка прямым включением на стеках.
  *
  * Запуск:
  *   ./lab3                  - ввод чисел с клавиатуры (с повтором работы)
@@ -18,8 +15,8 @@
 /* Режим --file: показываем из файла исходный и отсортированный ряды */
 static int show_file(const char *file_name)
 {
-    Stack original;     /* 1-я строка файла: исходный ряд */
-    Stack sorted;       /* 2-я строка файла: отсортированный ряд */
+    Stack *original;
+    Stack *sorted;
     FILE *f;
     int code1;
     int code2;
@@ -31,37 +28,35 @@ static int show_file(const char *file_name)
         return 1;
     }
 
-    if (stack_init(&original) != 0) {
+    original = stack_create();
+    sorted = stack_create();
+    if (original == NULL || sorted == NULL) {
         printf("Ошибка: не хватило памяти.\n");
-        fclose(f);
-        return 1;
-    }
-    if (stack_init(&sorted) != 0) {
-        printf("Ошибка: не хватило памяти.\n");
-        stack_free(&original);
+        stack_destroy(original);
+        stack_destroy(sorted);
         fclose(f);
         return 1;
     }
 
-    code1 = read_series(f, &original);
-    code2 = read_series(f, &sorted);
+    code1 = read_series(f, original);
+    code2 = read_series(f, sorted);
     fclose(f);
 
     if (code1 != READ_OK || code2 != READ_OK) {
         printf("Ошибка: в файле должны быть только целые числа.\n");
         result = 1;
-    } else if (stack_is_empty(&original)) {
+    } else if (stack_is_empty(original)) {
         printf("В файле нет рядов. Сначала запустите программу без аргументов.\n");
         result = 1;
     } else {
         printf("Предыдущий введённый ряд: ");
-        print_series(stdout, &original);
+        print_series(stdout, original);
         printf("Отсортированный ряд:      ");
-        print_series(stdout, &sorted);
+        print_series(stdout, sorted);
     }
 
-    stack_free(&original);
-    stack_free(&sorted);
+    stack_destroy(original);
+    stack_destroy(sorted);
     return result;
 }
 
@@ -69,20 +64,27 @@ static int show_file(const char *file_name)
 static void work_with_stack(Stack *st)
 {
     printf("Исходный ряд:        ");
-    print_series(stdout, st);
+    if (print_series(stdout, st) != 0) {
+        printf("Ошибка: не хватило памяти.\n");
+        return;
+    }
 
-    /* Записываем исходный ряд в файл ("w" - файл создаётся заново) */
     if (write_series(DEFAULT_FILE, st, "w") != 0) {
         printf("Ошибка: не удалось записать файл %s.\n", DEFAULT_FILE);
         return;
     }
 
-    /* Сортируем числа стека прямым включением */
-    insertion_sort(st->data, st->size);
-    printf("Отсортированный ряд: ");
-    print_series(stdout, st);
+    if (insertion_sort(st) != 0) {
+        printf("Ошибка: не хватило памяти при сортировке.\n");
+        return;
+    }
 
-    /* Дописываем отсортированный ряд в конец того же файла ("a") */
+    printf("Отсортированный ряд: ");
+    if (print_series(stdout, st) != 0) {
+        printf("Ошибка: не хватило памяти.\n");
+        return;
+    }
+
     if (write_series(DEFAULT_FILE, st, "a") != 0) {
         printf("Ошибка: не удалось дописать файл %s.\n", DEFAULT_FILE);
         return;
@@ -93,29 +95,30 @@ static void work_with_stack(Stack *st)
 /* Один проход программы: ввод ряда, создание стека, работа с ним */
 static void run_once(void)
 {
-    Stack st;
+    Stack *st;
     int code;
 
-    if (stack_init(&st) != 0) {
+    st = stack_create();
+    if (st == NULL) {
         printf("Ошибка: не хватило памяти.\n");
         return;
     }
 
     printf("Введите целые числа через пробел и нажмите Enter:\n");
-    code = read_series(stdin, &st);
+    code = read_series(stdin, st);
 
     if (code == READ_BAD_NUMBER) {
         printf("Ошибка: нужно вводить только целые числа "
                "(от -2147483648 до 2147483647).\n");
     } else if (code == READ_NO_MEMORY) {
         printf("Ошибка: не хватило памяти.\n");
-    } else if (stack_is_empty(&st)) {
+    } else if (stack_is_empty(st)) {
         printf("Вы не ввели ни одного числа.\n");
     } else {
-        work_with_stack(&st);
+        work_with_stack(st);
     }
 
-    stack_free(&st);
+    stack_destroy(st);
 }
 
 /* Спрашиваем, повторить ли работу. Возвращает 1 (повторить) или 0 (выйти) */
@@ -125,13 +128,12 @@ static int ask_repeat(void)
 
     while (1) {
         printf("\nПовторить работу? (y - да, n - нет): ");
-        fflush(stdout);     /* чтобы вопрос сразу появился на экране */
+        fflush(stdout);
         answer = read_answer();
 
         if (answer == 'y' || answer == 'Y') {
             return 1;
         }
-        /* EOF - ввод закончился, выходим, чтобы программа не зависла */
         if (answer == 'n' || answer == 'N' || answer == EOF) {
             return 0;
         }
@@ -143,7 +145,6 @@ int main(int argc, char *argv[])
 {
     int again = 1;
 
-    /* Запуск без аргументов: обычная работа с повтором */
     if (argc == 1) {
         while (again) {
             run_once();
@@ -152,7 +153,6 @@ int main(int argc, char *argv[])
         return 0;
     }
 
-    /* Запуск с --file имя_файла: повтор не предлагаем */
     if (argc == 3 && strcmp(argv[1], "--file") == 0) {
         return show_file(argv[2]);
     }

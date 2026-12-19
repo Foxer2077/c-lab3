@@ -1,6 +1,6 @@
 /*
  * gen_tests.c - создаёт файлы с тестовыми данными разных размеров.
- * Файлы лежат в папке tests/ (test_1000.txt, test_5000.txt, ...).
+ * Файлы лежат в папке tests/ (test_1000.txt, test_3000.txt, ...).
  * В каждом файле одна строка со случайными числами через пробел.
  */
 #include <stdio.h>
@@ -8,8 +8,8 @@
 
 int main(void)
 {
-    int sizes[] = {1000, 5000, 10000, 20000, 40000, 70000, 100000};
-    int count = sizeof(sizes) / sizeof(sizes[0]);
+    int sizes[] = {1000, 3000, 5000, 10000, 15000, 20000, 30000};
+    int count = (int)(sizeof(sizes) / sizeof(sizes[0]));
     char file_name[100];
     FILE *f;
     int i;

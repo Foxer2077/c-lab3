@@ -1,60 +1,97 @@
-/* stack.c - реализация стека */
+/* stack.c - реализация стека на основе динамического массива */
 #include <stdlib.h>
 #include "stack.h"
 
-#define START_CAPACITY 16   /* сколько чисел помещается в новый стек */
+#define START_CAPACITY 16
 
-int stack_init(Stack *s)
+struct Stack {
+    int *data;      /* динамический массив элементов */
+    int size;       /* текущее количество элементов */
+    int capacity;   /* выделенная ёмкость массива */
+};
+
+Stack *stack_create(void)
 {
+    Stack *s = malloc(sizeof(Stack));
+    if (s == NULL) {
+        return NULL;
+    }
+
     s->data = malloc(START_CAPACITY * sizeof(int));
     if (s->data == NULL) {
-        s->size = 0;
-        s->capacity = 0;
-        return -1;      /* память не выделилась */
+        free(s);
+        return NULL;
     }
+
     s->size = 0;
     s->capacity = START_CAPACITY;
-    return 0;
+    return s;
 }
 
-void stack_free(Stack *s)
+void stack_destroy(Stack *s)
 {
+    if (s == NULL) {
+        return;
+    }
     free(s->data);
-    s->data = NULL;     /* чтобы случайно не использовать после free */
+    s->data = NULL;
     s->size = 0;
     s->capacity = 0;
+    free(s);
 }
 
 int stack_push(Stack *s, int value)
 {
     int *new_data;
+    int new_capacity;
 
-    /* если место закончилось - увеличиваем массив в 2 раза */
-    if (s->size == s->capacity) {
-        new_data = realloc(s->data, s->capacity * 2 * sizeof(int));
-        if (new_data == NULL) {
-            return -1;  /* старый массив при этом остался целым */
-        }
-        s->data = new_data;
-        s->capacity = s->capacity * 2;
+    if (s == NULL) {
+        return -1;
     }
 
-    s->data[s->size] = value;   /* кладём число на вершину */
+    if (s->size == s->capacity) {
+        new_capacity = s->capacity * 2;
+        new_data = realloc(s->data, (size_t)new_capacity * sizeof(int));
+        if (new_data == NULL) {
+            return -1;
+        }
+        s->data = new_data;
+        s->capacity = new_capacity;
+    }
+
+    s->data[s->size] = value;
     s->size++;
     return 0;
 }
 
 int stack_pop(Stack *s, int *value)
 {
-    if (s->size == 0) {
-        return -1;      /* снимать нечего */
+    if (s == NULL || value == NULL || s->size == 0) {
+        return -1;
     }
     s->size--;
     *value = s->data[s->size];
     return 0;
 }
 
+int stack_peek(const Stack *s, int *value)
+{
+    if (s == NULL || value == NULL || s->size == 0) {
+        return -1;
+    }
+    *value = s->data[s->size - 1];
+    return 0;
+}
+
 int stack_is_empty(const Stack *s)
 {
-    return s->size == 0;
+    return (s == NULL || s->size == 0);
+}
+
+int stack_size(const Stack *s)
+{
+    if (s == NULL) {
+        return 0;
+    }
+    return s->size;
 }

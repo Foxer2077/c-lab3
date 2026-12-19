@@ -1,4 +1,4 @@
-/* io_utils.c - ввод и вывод рядов чисел */
+/* io_utils.c - ввод и вывод рядов чисел строго через операции стека */
 #include <stdio.h>
 #include <stdlib.h>
 #include <errno.h>
@@ -16,8 +16,7 @@ static int add_word(Stack *s, const char *word)
     errno = 0;
     value = strtol(word, &end, 10);
 
-    /* *end != '\0' значит, что в слове есть лишние символы (например "12abc") */
-    if (*end != '\0' || errno != 0 || value > INT_MAX || value < INT_MIN) {
+    if (end == word || *end != '\0' || errno != 0 || value > INT_MAX || value < INT_MIN) {
         return READ_BAD_NUMBER;
     }
     if (stack_push(s, (int)value) != 0) {
@@ -29,17 +28,15 @@ static int add_word(Stack *s, const char *word)
 int read_series(FILE *f, Stack *s)
 {
     char word[MAX_WORD_LEN];
-    int len = 0;            /* сколько символов в текущем слове */
+    int len = 0;
     int result = READ_OK;
     int code;
     int c;
 
-    /* Читаем строку по одному символу. Слова разделены пробелами. */
     while (1) {
         c = fgetc(f);
 
         if (c == ' ' || c == '\t' || c == '\r' || c == '\n' || c == EOF) {
-            /* слово закончилось - превращаем его в число */
             if (len > 0) {
                 word[len] = '\0';
                 code = add_word(s, word);
@@ -48,7 +45,6 @@ int read_series(FILE *f, Stack *s)
                 }
                 len = 0;
             }
-            /* конец строки или конец файла - заканчиваем чтение */
             if (c == '\n' || c == EOF) {
                 break;
             }
@@ -57,51 +53,110 @@ int read_series(FILE *f, Stack *s)
                 word[len] = (char)c;
                 len++;
             } else {
-                result = READ_BAD_NUMBER;   /* слово слишком длинное */
+                result = READ_BAD_NUMBER;
             }
         }
     }
     return result;
 }
 
-void print_series(FILE *out, const Stack *s)
+int print_series(FILE *out, Stack *s)
 {
-    int i;
+    Stack *tmp;
+    int x;
+    int first = 1;
 
-    for (i = 0; i < s->size; i++) {
-        if (i > 0) {
+    tmp = stack_create();
+    if (tmp == NULL) {
+        return -1;
+    }
+
+    /* Перекладываем в tmp: на вершине tmp окажется дно s */
+    while (!stack_is_empty(s)) {
+        stack_pop(s, &x);
+        if (stack_push(tmp, x) != 0) {
+            stack_destroy(tmp);
+            return -1;
+        }
+    }
+
+    /* Печатаем элементы в исходном порядке и возвращаем их обратно в s */
+    while (!stack_is_empty(tmp)) {
+        stack_pop(tmp, &x);
+        if (!first) {
             fprintf(out, " ");
         }
-        fprintf(out, "%d", s->data[i]);
+        fprintf(out, "%d", x);
+        first = 0;
+        if (stack_push(s, x) != 0) {
+            stack_destroy(tmp);
+            return -1;
+        }
     }
     fprintf(out, "\n");
+
+    stack_destroy(tmp);
+    return 0;
 }
 
-int write_series(const char *file_name, const Stack *s, const char *mode)
+int write_series(const char *file_name, Stack *s, const char *mode)
 {
     FILE *f;
+    int status;
 
     f = fopen(file_name, mode);
     if (f == NULL) {
         return -1;
     }
-    print_series(f, s);
-    if (fclose(f) != 0) {
+    status = print_series(f, s);
+    if (fclose(f) != 0 || status != 0) {
         return -1;
     }
     return 0;
 }
 
+int stack_copy(Stack *dst, Stack *src)
+{
+    Stack *tmp;
+    int x;
+
+    tmp = stack_create();
+    if (tmp == NULL) {
+        return -1;
+    }
+
+    while (!stack_is_empty(src)) {
+        stack_pop(src, &x);
+        if (stack_push(tmp, x) != 0) {
+            stack_destroy(tmp);
+            return -1;
+        }
+    }
+
+    while (!stack_is_empty(tmp)) {
+        stack_pop(tmp, &x);
+        if (stack_push(src, x) != 0 || stack_push(dst, x) != 0) {
+            stack_destroy(tmp);
+            return -1;
+        }
+    }
+
+    stack_destroy(tmp);
+    return 0;
+}
+
 int read_answer(void)
 {
-    int first;
+    int first = EOF;
     int c;
 
-    first = fgetc(stdin);
-    c = first;
-    /* выбрасываем остаток строки, чтобы он не мешал дальше */
-    while (c != '\n' && c != EOF) {
-        c = fgetc(stdin);
+    while ((c = fgetc(stdin)) != EOF) {
+        if (c == '\n') {
+            break;
+        }
+        if (first == EOF && c != ' ' && c != '\t' && c != '\r') {
+            first = c;
+        }
     }
     return first;
 }

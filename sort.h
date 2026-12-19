@@ -1,14 +1,15 @@
-/* sort.h - методы сортировки массива целых чисел (по возрастанию) */
+/* sort.h - сортировки стека целых чисел по возрастанию (от дна к вершине) */
 #ifndef SORT_H
 #define SORT_H
 
-/* Сортировка прямым включением (вставками). a - массив, n - сколько в нём чисел */
-void insertion_sort(int *a, int n);
+#include "stack.h"
 
-/* Сортировка слиянием. Возвращает 0 (успех) или -1 (не хватило памяти) */
-int merge_sort(int *a, int n);
-
-/* Проверка: массив отсортирован по возрастанию? 1 - да, 0 - нет */
-int is_sorted(const int *a, int n);
+/*
+ * Все сортировки работают строго через операции стека
+ * (stack_push, stack_pop, stack_peek, stack_is_empty, stack_size).
+ * Возвращают 0 при успехе или -1 при ошибке выделения памяти.
+ */
+int insertion_sort(Stack *s);
+int merge_sort(Stack *s);
 
 #endif

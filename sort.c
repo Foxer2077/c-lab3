@@ -1,111 +1,179 @@
-/* sort.c - сортировка прямым включением и сортировка слиянием */
+/* sort.c - сортировка прямым включением и сортировка слиянием на стеках */
 #include <stdlib.h>
 #include "sort.h"
 
-/* ---------- Сортировка прямым включением ---------- */
 /*
- * Идея: левая часть массива уже отсортирована.
- * Берём следующее число (key) и вставляем его в нужное место
- * левой части, сдвигая большие числа на 1 вправо.
- * Сложность: O(n^2).
+ * Сортировка прямым включением на двух стеках.
+ * Во вспомогательном стеке sorted элементы поддерживаются по убыванию
+ * от дна к вершине (на вершине минимум). После перекладывания обратно в s
+ * получаем возрастающий порядок от дна к вершине.
  */
-void insertion_sort(int *a, int n)
+int insertion_sort(Stack *s)
 {
-    int i;
-    int j;
-    int key;
+    Stack *sorted;
+    int x;
+    int top;
 
-    for (i = 1; i < n; i++) {
-        key = a[i];
-        j = i - 1;
-        while (j >= 0 && a[j] > key) {
-            a[j + 1] = a[j];    /* сдвигаем число вправо */
-            j--;
-        }
-        a[j + 1] = key;         /* вставляем число на своё место */
-    }
-}
-
-/* ---------- Сортировка слиянием ---------- */
-/*
- * Идея: делим массив пополам, сортируем каждую половину (рекурсивно),
- * потом сливаем две отсортированные половины в одну.
- * Сложность: O(n log n), но нужен дополнительный массив tmp.
- */
-
-/* Сортирует часть массива a от индекса left до индекса right (включительно) */
-static void merge_part(int *a, int *tmp, int left, int right)
-{
-    int mid;
-    int i;
-    int j;
-    int k;
-
-    if (left >= right) {
-        return;     /* в куске 0 или 1 число - он уже отсортирован */
-    }
-
-    mid = left + (right - left) / 2;
-    merge_part(a, tmp, left, mid);          /* левая половина */
-    merge_part(a, tmp, mid + 1, right);     /* правая половина */
-
-    /* сливаем две половины в массив tmp */
-    i = left;
-    j = mid + 1;
-    k = left;
-    while (i <= mid && j <= right) {
-        if (a[i] <= a[j]) {     /* "<=" делает сортировку устойчивой */
-            tmp[k] = a[i];
-            i++;
-        } else {
-            tmp[k] = a[j];
-            j++;
-        }
-        k++;
-    }
-    while (i <= mid) {      /* остатки левой половины */
-        tmp[k] = a[i];
-        i++;
-        k++;
-    }
-    while (j <= right) {    /* остатки правой половины */
-        tmp[k] = a[j];
-        j++;
-        k++;
-    }
-
-    /* копируем результат обратно в a */
-    for (k = left; k <= right; k++) {
-        a[k] = tmp[k];
-    }
-}
-
-int merge_sort(int *a, int n)
-{
-    int *tmp;
-
-    if (n < 2) {
-        return 0;       /* сортировать нечего */
-    }
-
-    tmp = malloc(n * sizeof(int));
-    if (tmp == NULL) {
+    if (s == NULL) {
         return -1;
     }
-    merge_part(a, tmp, 0, n - 1);
-    free(tmp);
+    if (stack_size(s) <= 1) {
+        return 0;
+    }
+
+    sorted = stack_create();
+    if (sorted == NULL) {
+        return -1;
+    }
+
+    while (!stack_is_empty(s)) {
+        stack_pop(s, &x);
+
+        while (!stack_is_empty(sorted) && stack_peek(sorted, &top) == 0 && top < x) {
+            stack_pop(sorted, &top);
+            if (stack_push(s, top) != 0) {
+                stack_destroy(sorted);
+                return -1;
+            }
+        }
+
+        if (stack_push(sorted, x) != 0) {
+            stack_destroy(sorted);
+            return -1;
+        }
+    }
+
+    while (!stack_is_empty(sorted)) {
+        stack_pop(sorted, &x);
+        if (stack_push(s, x) != 0) {
+            stack_destroy(sorted);
+            return -1;
+        }
+    }
+
+    stack_destroy(sorted);
     return 0;
 }
 
-/* ---------- Проверка результата ---------- */
-int is_sorted(const int *a, int n)
+/*
+ * Сортировка слиянием на стеках.
+ * Делим стек пополам на left и right, рекурсивно сортируем оба,
+ * затем сливаем в промежуточный стек tmp (снимая большую из двух вершин)
+ * и перекладываем обратно в s.
+ */
+int merge_sort(Stack *s)
 {
+    Stack *left;
+    Stack *right;
+    Stack *tmp;
+    int n;
+    int half;
     int i;
+    int x;
+    int lv;
+    int rv;
 
-    for (i = 1; i < n; i++) {
-        if (a[i - 1] > a[i]) {
-            return 0;
+    if (s == NULL) {
+        return -1;
+    }
+    n = stack_size(s);
+    if (n <= 1) {
+        return 0;
+    }
+
+    left = stack_create();
+    right = stack_create();
+    if (left == NULL || right == NULL) {
+        stack_destroy(left);
+        stack_destroy(right);
+        return -1;
+    }
+
+    half = n / 2;
+    for (i = 0; i < half; i++) {
+        stack_pop(s, &x);
+        if (stack_push(left, x) != 0) {
+            stack_destroy(left);
+            stack_destroy(right);
+            return -1;
         }
     }
-    return 1;
+    while (!stack_is_empty(s)) {
+        stack_pop(s, &x);
+        if (stack_push(right, x) != 0) {
+            stack_destroy(left);
+            stack_destroy(right);
+            return -1;
+        }
+    }
+
+    if (merge_sort(left) != 0 || merge_sort(right) != 0) {
+        stack_destroy(left);
+        stack_destroy(right);
+        return -1;
+    }
+
+    tmp = stack_create();
+    if (tmp == NULL) {
+        stack_destroy(left);
+        stack_destroy(right);
+        return -1;
+    }
+
+    while (!stack_is_empty(left) && !stack_is_empty(right)) {
+        stack_peek(left, &lv);
+        stack_peek(right, &rv);
+        if (lv >= rv) {
+            stack_pop(left, &lv);
+            if (stack_push(tmp, lv) != 0) {
+                stack_destroy(left);
+                stack_destroy(right);
+                stack_destroy(tmp);
+                return -1;
+            }
+        } else {
+            stack_pop(right, &rv);
+            if (stack_push(tmp, rv) != 0) {
+                stack_destroy(left);
+                stack_destroy(right);
+                stack_destroy(tmp);
+                return -1;
+            }
+        }
+    }
+
+    while (!stack_is_empty(left)) {
+        stack_pop(left, &x);
+        if (stack_push(tmp, x) != 0) {
+            stack_destroy(left);
+            stack_destroy(right);
+            stack_destroy(tmp);
+            return -1;
+        }
+    }
+
+    while (!stack_is_empty(right)) {
+        stack_pop(right, &x);
+        if (stack_push(tmp, x) != 0) {
+            stack_destroy(left);
+            stack_destroy(right);
+            stack_destroy(tmp);
+            return -1;
+        }
+    }
+
+    while (!stack_is_empty(tmp)) {
+        stack_pop(tmp, &x);
+        if (stack_push(s, x) != 0) {
+            stack_destroy(left);
+            stack_destroy(right);
+            stack_destroy(tmp);
+            return -1;
+        }
+    }
+
+    stack_destroy(left);
+    stack_destroy(right);
+    stack_destroy(tmp);
+    return 0;
 }

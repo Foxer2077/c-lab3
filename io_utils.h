@@ -1,4 +1,4 @@
-/* io_utils.h - функции ввода/вывода рядов чисел */
+/* io_utils.h - функции ввода/вывода рядов чисел через API стека */
 #ifndef IO_UTILS_H
 #define IO_UTILS_H
 
@@ -19,15 +19,24 @@
  */
 int read_series(FILE *f, Stack *s);
 
-/* Печатает числа стека (от дна к вершине) в одну строку в файл out */
-void print_series(FILE *out, const Stack *s);
+/*
+ * Печатает числа стека (от дна к вершине) в одну строку в файл out,
+ * используя только операции стека. Возвращает 0 (успех) или -1 (ошибка памяти).
+ */
+int print_series(FILE *out, Stack *s);
 
 /*
  * Записывает числа стека одной строкой в файл с именем file_name.
  * mode: "w" - создать файл заново, "a" - дописать в конец.
  * Возвращает 0 (успех) или -1 (ошибка).
  */
-int write_series(const char *file_name, const Stack *s, const char *mode);
+int write_series(const char *file_name, Stack *s, const char *mode);
+
+/*
+ * Копирует содержимое стека src в стек dst в том же порядке
+ * строго через операции стека. Возвращает 0 (успех) или -1 (ошибка памяти).
+ */
+int stack_copy(Stack *dst, Stack *src);
 
 /* Читает ответ пользователя: возвращает первый символ строки (или EOF) */
 int read_answer(void);
